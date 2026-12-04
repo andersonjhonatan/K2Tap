@@ -13,7 +13,7 @@ export function CommercialCTA() {
           </h2>
           <div className={styles.ctaRight}>
             <p>
-              Conte onde você pretende usar a K2 Tap. A K2 Tech pode montar a combinação de peça
+              Conte onde você pretende usar a K2 Tap. A Tresk Tecnologia pode montar a combinação de peça
               física, identidade e experiência digital para o seu negócio.
             </p>
             <Button href={siteConfig.commercialUrl} variant="light" external>

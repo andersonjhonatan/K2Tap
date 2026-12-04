@@ -1,0 +1,223 @@
+// K2 Tap (Tresk Tecnologia) — banco multi-cliente.
+// Cada cliente (Tenant) escolhe o tipo da página: cartão de visita digital (CARD)
+// ou plaquinha do estabelecimento (BUSINESS: cardápio, avaliação, Pix, Wi-Fi, chamar garçom).
+// Todo dado de cliente tem tenantId e é protegido pela trava do banco (RLS, migration *_rls).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TenantKind {
+  CARD
+  BUSINESS
+}
+
+enum CallStatus {
+  PENDING
+  ACCEPTED
+  DONE
+}
+
+/// Equipe da Tresk (painel /admin).
+model PlatformUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  sessions Session[]
+
+  @@map("platform_users")
+}
+
+/// Cliente que contratou o K2 Tap.
+model Tenant {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  name      String
+  kind      TenantKind
+  active    Boolean    @default(true)
+  plan      String     @default("essencial")
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  users        TenantUser[]
+  profile      Profile?
+  links        Link[]
+  menuSections MenuSection[]
+  menuItems    MenuItem[]
+  spots        Spot[]
+  calls        WaiterCall[]
+  taps         TapEvent[]
+
+  @@map("tenants")
+}
+
+/// Quem acessa o painel do cliente (/painel).
+model TenantUser {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@index([tenantId])
+  @@map("tenant_users")
+}
+
+/// Sessão de login. Guarda só o hash do token (o token fica no cookie httpOnly).
+model Session {
+  id             String   @id
+  platformUserId String?  @map("platform_user_id")
+  tenantUserId   String?  @map("tenant_user_id")
+  tenantId       String?  @map("tenant_id")
+  expiresAt      DateTime @map("expires_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  platformUser PlatformUser? @relation(fields: [platformUserId], references: [id], onDelete: Cascade)
+  tenantUser   TenantUser?   @relation(fields: [tenantUserId], references: [id], onDelete: Cascade)
+
+  @@index([platformUserId])
+  @@index([tenantUserId])
+  @@map("sessions")
+}
+
+/// Conteúdo da página pública.
+model Profile {
+  tenantId        String  @id @map("tenant_id")
+  headline        String  @default("")
+  bio             String  @default("")
+  photoUrl        String? @map("photo_url")
+  accentColor     String  @default("#1d4ed8") @map("accent_color")
+  whatsapp        String?
+  instagram       String?
+  phone           String?
+  email           String?
+  website         String?
+  company         String?
+  jobTitle        String? @map("job_title")
+  address         String?
+  mapsUrl         String? @map("maps_url")
+  googleReviewUrl String? @map("google_review_url")
+  pixKey          String? @map("pix_key")
+  pixReceiver     String? @map("pix_receiver")
+  pixCity         String? @map("pix_city")
+  wifiSsid        String? @map("wifi_ssid")
+  wifiPassword    String? @map("wifi_password")
+  waiterEnabled   Boolean @default(false) @map("waiter_enabled")
+  menuEnabled     Boolean @default(false) @map("menu_enabled")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Link {
+  id       String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  label    String
+  url      String
+  position Int    @default(0)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, position])
+  @@map("links")
+}
+
+model MenuSection {
+  id       String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  name     String
+  position Int    @default(0)
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  MenuItem[]
+
+  @@index([tenantId, position])
+  @@map("menu_sections")
+}
+
+model MenuItem {
+  id          String  @id @default(cuid())
+  tenantId    String  @map("tenant_id")
+  sectionId   String  @map("section_id")
+  name        String
+  description String  @default("")
+  priceCents  Int     @map("price_cents")
+  available   Boolean @default(true)
+  position    Int     @default(0)
+
+  tenant  Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  section MenuSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([sectionId, position])
+  @@map("menu_items")
+}
+
+/// Ponto com plaquinha (mesa 12, balcão, suíte 3). O código vai na URL da peça NFC/QR.
+model Spot {
+  id       String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  label    String
+  code     String
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  calls  WaiterCall[]
+
+  @@unique([tenantId, code])
+  @@map("spots")
+}
+
+model WaiterCall {
+  id         String     @id @default(cuid())
+  tenantId   String     @map("tenant_id")
+  spotId     String     @map("spot_id")
+  reason     String
+  status     CallStatus @default(PENDING)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  acceptedAt DateTime?  @map("accepted_at")
+  doneAt     DateTime?  @map("done_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  spot   Spot   @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, createdAt])
+  @@map("waiter_calls")
+}
+
+/// Estatística de acesso: cada abertura da página e cada clique de ação.
+model TapEvent {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  source    String
+  action    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@map("tap_events")
+}
+
+/// Limite de uso (janela fixa por chave: login por IP, chamados por mesa...).
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start")
+  count       Int
+
+  @@map("rate_limits")
+}

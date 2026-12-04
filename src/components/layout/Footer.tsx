@@ -9,7 +9,7 @@ export function Footer() {
       <div className={cn('wrap', styles.footerInner)}>
         <K2TapLogo className={styles.footerLogo} tone="dark" showTagline={false} />
         <p className={styles.footerTagline}>
-          Uma solução K2 Tech para transformar um toque físico em uma experiência digital simples,
+          Uma solução Tresk Tecnologia para transformar um toque físico em uma experiência digital simples,
           bonita e útil.
         </p>
 
@@ -24,7 +24,7 @@ export function Footer() {
 
         <div className={styles.footerDivider} />
         <div className={styles.footerBottom}>
-          <span>© 2026 K2 Tech</span>
+          <span>© 2026 Tresk Tecnologia</span>
           <span className={styles.separator} />
           <span>K2 Tap</span>
           <span className={styles.separator} />

@@ -1,0 +1,90 @@
+name: Backup diário do banco
+
+# Passo 3 — backup sozinho, todo dia, com teste de restauração.
+# 03:17 no horário de Recife (06:17 UTC). Também dá para rodar na mão em Actions > "Backup diário do banco".
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+    services:
+      # banco vazio só para provar que o backup restaura de verdade
+      restore:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: restore_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Conferir configuração
+        run: |
+          if [ -z "$BACKUP_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Configure os secrets BACKUP_DATABASE_URL e BACKUP_PASSPHRASE (veja docs/SEGURANCA.md)."
+            exit 1
+          fi
+
+      - name: Instalar cliente PostgreSQL 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Gerar backup
+        run: |
+          STAMP=$(date -u +%Y-%m-%d_%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-acl "$BACKUP_DATABASE_URL" -f "k2tap-$STAMP.dump"
+          ls -lh "k2tap-$STAMP.dump"
+
+      - name: Testar restauração num banco vazio
+        env:
+          PGPASSWORD: postgres
+        run: |
+          /usr/lib/postgresql/17/bin/pg_restore --no-owner --no-acl -h localhost -p 5433 -U postgres -d restore_test "k2tap-$STAMP.dump"
+          CLIENTES=$(/usr/lib/postgresql/17/bin/psql -h localhost -p 5433 -U postgres -d restore_test -tAc "select count(*) from tenants")
+          ACESSOS=$(/usr/lib/postgresql/17/bin/psql -h localhost -p 5433 -U postgres -d restore_test -tAc "select count(*) from tap_events")
+          echo "Restaurado: $CLIENTES clientes, $ACESSOS acessos"
+          [ "$CLIENTES" -gt 0 ] || { echo "::error::Backup restaurou vazio"; exit 1; }
+
+      - name: "Criptografar (LGPD: o banco tem contatos e chaves Pix dos clientes)"
+        run: |
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" -o "k2tap-$STAMP.dump.gpg" "k2tap-$STAMP.dump"
+          rm "k2tap-$STAMP.dump"
+
+      - name: Enviar para o Cloudflare R2 (fora do servidor)
+        if: env.R2_BUCKET != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          aws s3 cp "k2tap-$STAMP.dump.gpg" "s3://$R2_BUCKET/k2tap/k2tap-$STAMP.dump.gpg" \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+
+      - name: Guardar no GitHub (reserva, 14 dias, criptografado)
+        if: env.R2_BUCKET == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: k2tap-backup-${{ env.STAMP }}
+          path: k2tap-${{ env.STAMP }}.dump.gpg
+          retention-days: 14

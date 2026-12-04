@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -13,16 +13,27 @@
     "test:watch": "vitest",
     "test:e2e": "env -u NO_COLOR -u FORCE_COLOR playwright test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma generate && node scripts/vercel-db.mjs && next build",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:senha-app": "node scripts/senha-app.mjs",
+    "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@sentry/nextjs": "^11.23.0",
     "clsx": "^2.1.1",
     "lucide-react": "1.34.0",
     "next": "16.3.3",
+    "pg": "^8.23.1",
     "qrcode.react": "4.2.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "tailwind-merge": "^3.6.0"
+    "tailwind-merge": "^3.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",
@@ -31,14 +42,18 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.6",
     "@types/node": "^24.10.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
+    "dotenv": "^18.0.10",
     "eslint": "9.39.5",
     "eslint-config-next": "16.3.3",
     "jsdom": "30.0.1",
     "postcss": "^8.5.28",
     "prettier": "3.9.6",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "vitest": "4.1.11"
   }
