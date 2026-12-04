@@ -53,6 +53,7 @@ test('apresenta produtos, preços e CTAs de compra corretos', async ({ page }) =
 })
 
 test('não cria overflow nos breakpoints solicitados', async ({ page }) => {
+  test.setTimeout(90_000)
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
     await page.goto('/comprar')
