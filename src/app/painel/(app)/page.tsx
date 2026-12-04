@@ -49,15 +49,15 @@ export default async function PainelHome() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-2xl bg-white p-5 shadow-sm lg:col-span-2">
           <h2 className="font-bold text-slate-900">Acessos por dia (14 dias)</h2>
-          {stats.daily.length === 0 ? (
+          {stats.views30 === 0 ? (
             <p className="mt-3 text-sm text-slate-500">Ainda sem acessos. Encoste um celular na peça para testar.</p>
           ) : (
             <div className="mt-4 flex h-40 items-end gap-1" role="img" aria-label="Gráfico de acessos por dia">
               {stats.daily.map((d) => (
                 <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
                   <span className="text-[10px] text-slate-500 tabular-nums">{d.total}</span>
-                  <div className="w-full rounded-t bg-blue-600" style={{ height: `${(d.total / maxDay) * 110}px` }} />
-                  <span className="text-[10px] text-slate-400">{d.day}</span>
+                  <div className="w-full max-w-8 rounded-t bg-blue-600" style={{ height: `${maxDay ? Math.max(2, (d.total / maxDay) * 110) : 2}px` }} />
+                  <span className="text-[9px] text-slate-400">{d.day}</span>
                 </div>
               ))}
             </div>

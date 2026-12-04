@@ -35,12 +35,19 @@ export async function tenantStats(tenantId: string) {
       _count: { _all: true },
     })
     const daily = await tx.$queryRaw<{ day: string; total: number }[]>`
-      SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'America/Recife'), 'DD/MM') AS day,
-             count(*)::int AS total
-      FROM tap_events
-      WHERE tenant_id = ${tenantId} AND action = 'view' AND created_at >= now() - interval '14 days'
-      GROUP BY 1, date_trunc('day', created_at AT TIME ZONE 'America/Recife')
-      ORDER BY date_trunc('day', created_at AT TIME ZONE 'America/Recife')`
+      WITH dias AS (
+        SELECT generate_series(
+          date_trunc('day', now() AT TIME ZONE 'America/Recife') - interval '13 days',
+          date_trunc('day', now() AT TIME ZONE 'America/Recife'),
+          interval '1 day') AS dia
+      )
+      SELECT to_char(d.dia, 'DD/MM') AS day, count(e.id)::int AS total
+      FROM dias d
+      LEFT JOIN tap_events e
+        ON e.tenant_id = ${tenantId} AND e.action = 'view'
+       AND date_trunc('day', e.created_at AT TIME ZONE 'America/Recife') = d.dia
+      GROUP BY d.dia
+      ORDER BY d.dia`
     return {
       views7,
       views30,

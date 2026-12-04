@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { after } from 'next/server'
 import {
+  ChevronRight,
   Globe,
   Camera as Instagram,
   Link as LinkIcon,
@@ -60,9 +61,7 @@ function Section({ title, icon, children }: { title: string; icon: ReactNode; ch
     <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
       <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3">
         <Action icon={icon}>{title}</Action>
-        <span className="text-slate-400 transition group-open:rotate-90" aria-hidden>
-          ›
-        </span>
+        <ChevronRight size={18} className="text-slate-400 transition group-open:rotate-90" aria-hidden />
       </summary>
       <div className="border-t border-slate-100 px-4 py-4">{children}</div>
     </details>
