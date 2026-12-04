@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Typecheck, lint, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Dono do banco sem superusuário (como no Neon) e o usuário do app k2tap_app (sem BYPASSRLS).
+      DATABASE_URL: postgresql://k2tap_dono:k2tap@localhost:5432/k2tap
+      DATABASE_APP_URL: postgresql://k2tap_app:senha-k2tap-app-ci-123@localhost:5432/k2tap
+      K2TAP_APP_PASSWORD: senha-k2tap-app-ci-123
+      ADMIN_EMAIL: admin@tresk.test
+      ADMIN_PASSWORD: admin-tresk-2026
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Typecheck e lint
+        run: |
+          npm run typecheck
+          npm run lint
+
+      - name: Banco com dono sem superusuário
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE k2tap_dono LOGIN NOSUPERUSER NOBYPASSRLS CREATEROLE PASSWORD 'k2tap'" \
+            -c "CREATE DATABASE k2tap OWNER k2tap_dono"
+
+      - name: Migrations, senha do app e carga inicial
+        run: |
+          npm run db:deploy
+          npm run db:senha-app
+          npm run db:seed
+
+      - name: Schema e migrations batem
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/postgres -c "CREATE DATABASE k2tap_shadow OWNER k2tap_dono"
+          SHADOW_DATABASE_URL=postgresql://k2tap_dono:k2tap@localhost:5432/k2tap_shadow \
+            npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
+
+      - name: Testes de unidade
+        run: npm test
+
+      - name: Testes da trava do banco (RLS)
+        run: npm run test:db
+
+      - name: Build
+        run: npm run build
+
+      - name: Testes de ponta a ponta
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+        env:
+          CI: "true"
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

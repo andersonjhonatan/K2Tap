@@ -13,7 +13,7 @@ export function Brand({ compact = false, tone = 'light' }: BrandProps) {
   return (
     <span className={styles.brand}>
       <K2TapLockup className={styles.brandLogo} tone={tone} />
-      <small className={styles.brandBy}>by K2 Tech</small>
+      <small className={styles.brandBy}>by Tresk Tecnologia</small>
     </span>
   )
 }

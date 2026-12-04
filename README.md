@@ -1,6 +1,32 @@
 # K2 Tap
 
-Aplicação institucional e demonstrativa da **K2 Tap**, uma solução da K2 Tech que conecta uma peça física com NFC a experiências digitais personalizadas para negócios.
+Site de vendas **e sistema** do **K2 Tap**, produto da Tresk Tecnologia que conecta uma peça física com NFC (ou QR Code) a uma página digital.
+
+## O sistema
+
+Cada cliente escolhe o tipo da página:
+
+- **Cartão de visita digital** (`/p/<endereço>`): foto, WhatsApp, Instagram, telefone, e-mail, site, links e botão “Salvar contato” (vCard).
+- **Plaquinha do estabelecimento**: tudo do cartão + cardápio, avaliar no Google, Pix copia e cola (BR Code real), Wi-Fi com QR e **chamar garçom** por mesa (`/p/<endereço>/mesa/<código>`).
+
+Painéis:
+
+- **`/painel`** — o cliente edita a página, vê os acessos (por dia, por NFC/QR/link e por ação), cria mesas com QR, monta o cardápio e atende os chamados em tempo real (som, vibração e notificação).
+- **`/admin`** — a Tresk cria clientes, suspende/reativa, redefine senha e vê os acessos de todos.
+
+Stack do sistema: Next.js 16 (App Router, Server Actions), **Prisma 7 + PostgreSQL**, Tailwind CSS 4, zod, Sentry. Segurança: ver [`docs/SEGURANCA.md`](docs/SEGURANCA.md).
+
+### Rodar o sistema localmente
+
+```bash
+cp .env.example .env          # ajuste DATABASE_URL / DATABASE_APP_URL / ADMIN_*
+npm run db:deploy             # migrations (inclui a trava RLS)
+K2TAP_APP_PASSWORD=app-local-123456 npm run db:senha-app
+npm run db:seed               # admin da Tresk + /p/demo-cartao e /p/demo-restaurante
+npm run dev
+```
+
+Demos: `cartao@k2tap.demo` e `restaurante@k2tap.demo`, senha `demo-k2tap-2026`.
 
 O projeto foi reconstruído em Next.js a partir do protótipo legado `index (3) (1).html`. O arquivo original permanece no repositório como referência visual e funcional, mas não é carregado pela aplicação.
 
@@ -9,7 +35,8 @@ O projeto foi reconstruído em Next.js a partir do protótipo legado `index (3) 
 - Next.js 16 com App Router
 - React 19
 - TypeScript strict
-- CSS Modules
+- Tailwind CSS 4
+- Prisma 7 + PostgreSQL
 - Lucide React
 - `qrcode.react`
 - Vitest + Testing Library
