@@ -56,7 +56,9 @@ test('não cria overflow nos breakpoints solicitados', async ({ page }) => {
   test.setTimeout(90_000)
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
-    await page.goto('/comprar')
+    // O layout já está pronto no DOMContentLoaded; o evento "load" às vezes não chega no CI.
+    await page.goto('/comprar', { waitUntil: 'domcontentloaded' })
+    await page.locator('h1').first().waitFor()
 
     const metrics = await page.evaluate(() => ({
       body: document.body.scrollWidth,
